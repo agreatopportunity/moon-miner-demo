@@ -76,7 +76,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--pink);curso
 pre{background:var(--deep);padding:16px;overflow-x:auto;font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:14px 0 0;border-radius:6px}code{overflow-wrap:anywhere}
 @media(max-width:760px){.use{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="band" ><div class="in use"><div><h2>Put a real pass in</h2>
+<section class="band" ><div class="in use"><div><h2>Put a real pass in</h2><p>For receiver logs or offline IQ captures, see the <a href="docs/RECEIVER_WORKFLOW.md">receiver import guide</a>. An accepted IQ peak is an unverified candidate, not proof of a moonbounce signal.</p>
 <ol><li>Record the carrier with a GPS-disciplined receiver. Log the received frequency minus the transmitted frequency.</li><li>Save it as a CSV in the format shown here. Times are UTC. Leave a missed minute out. The last three header lines are optional.</li><li>Sign it with <code>sign_recording.py</code>, which writes a <code>.sig.json</code> file.</li><li>Choose both files together under “Load a recording”.</li></ol>
 <p class="soft">Set <code>path</code> to <code>eme</code> for a signal bounced off the Moon, or <code>moon-to-earth</code> for a transmitter on the Moon. Files stay in your browser. A recording with no signature still plots.</p><p id="dl" hidden>Example files: <a href="examples/sample.csv" download>moonbounce CSV</a>, <a href="examples/sample.sig.json" download>its signature</a>, <a href="examples/sample-direct.csv" download>Moon-to-Earth CSV</a>, <a href="examples/sample-direct.sig.json" download>its signature</a>.</p></div>
 <div><pre id="fmt"># title: My first moonbounce pass
@@ -143,10 +143,10 @@ async function check(rec){
 }
 
 function show(){
-  const {rows,meta,s,stats}=cur,{n,swing,mean,rms}=stats,src=(meta.source||'').toLowerCase(),sim=/simulat/.test(src);
+  const {rows,meta,s,stats}=cur,{n,swing,mean,rms}=stats,src=(meta.source||'').toLowerCase(),sim=/simulat/.test(src),candidate=src==='iq_candidate_unverified'||src==='receiver_log_unverified';
   $('k1').textContent=num(swing,0)+' Hz';$('k2').textContent=num(rms,1)+' Hz';$('k3').textContent=num(mean,1)+' Hz';
-  $('head').textContent=`${sim?'In this simulated pass, the':'The'} signal shifted ${num(swing,0)} Hz. The prediction missed by ${num(rms,1)} Hz.`;
-  $('tag').textContent=sim?'Simulated data, not a real recording':src?`Loaded recording. Its file says the source is: ${meta.source}`:'Loaded recording. Its file doesn’t say whether it is real or simulated';
+  $('head').textContent=`${sim?'In this simulated pass, the':candidate?'In this unverified import, the candidate':'The'} signal shifted ${num(swing,0)} Hz. The prediction missed by ${num(rms,1)} Hz.`;
+  $('tag').textContent=sim?'Simulated data, not a real recording':candidate?'Unverified receiver candidates · not confirmed lunar signals':src?`Loaded recording. Its file says the source is: ${meta.source}`:'Loaded recording. Its file doesn’t say whether it is real or simulated';
   const facts=[['Station',meta.station||'Not named'],['Path',s.path==='eme'?'Earth to Moon to Earth':'Moon to Earth'],['Frequency',num(s.freq/1e6,3)+' MHz'],['Clock',meta.time_reference||'Not stated'],
     ['Date (UTC)',new Date(rows[0].u*1000).toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'short',day:'numeric'})],['Length',num((rows.at(-1).u-rows[0].u)/3600,1)+' hours'],['Readings',num(n,0)],['Position',`${num(s.lat,2)}°, ${num(s.lon,2)}°`]];
   $('facts').replaceChildren(...facts.map(([a,b])=>{const d=document.createElement('div'),t=document.createElement('dt'),v=document.createElement('dd');t.textContent=a;v.textContent=b;d.append(t,v);return d}));

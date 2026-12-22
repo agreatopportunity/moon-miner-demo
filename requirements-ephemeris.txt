@@ -1,0 +1,3 @@
+-r requirements-receiver.txt
+astropy>=6
+jplephem>=2.22

@@ -112,6 +112,7 @@ const span=x=>x<120?`${+x.toFixed(1)} seconds`:x<7200?`${+(x/60).toFixed(1)} min
 // ---------- what a careful reader would ask about: [passes, text]
 function checks({meta,stats:t}){
   return [
+    ...(meta.ingest_method==='iq-candidate-fft-v2'?[[false,`IQ peak search retained ${meta.iq_candidate_windows||'?'} of ${meta.iq_windows_total||'?'} windows. Review the detection report; a persistent peak is not proof of a lunar signal.`]]:meta.source==='receiver_log_unverified'?[[false,'Imported receiver log: source and measurement quality are not independently verified.']]:[]),
     [!t.gaps,t.gaps?`${t.gaps===1?'There is 1 gap':`There are ${t.gaps} gaps`} in the readings. The longest lasts ${span(t.longest)}.`:'There are no gaps in the readings.'],
     [!t.below,t.below?`${t.below} of ${t.n} readings were taken with the Moon below the horizon. Check the position and the clock.`:'The Moon was above the horizon for every reading.'],
     [t.fraction<5e-8,t.fraction<5e-8?`The typical miss is about 1 part in ${Number((1/t.fraction).toPrecision(2)).toLocaleString('en-US')} of the transmitted frequency.`:'The miss is large. Check the station position, times, path, frequency and clock before reading anything into it.'],
@@ -143,7 +144,7 @@ function keyMatch(typed,fp){const v=typed.toLowerCase().replace(/[\s:]/g,'');ret
 
 function record({meta,rows,s,stats:t},proof,sig){
   return {schema:'moon-miner-demo/0.2',station:meta.station||null,source:meta.source||'not stated',path:s.path,freq_hz:s.freq,
-    instrument_id:meta.instrument_id||null,calibration_record_id:meta.calibration_record_id||null,time_reference:meta.time_reference||null,time_uncertainty_s:meta.time_uncertainty_s||null,
+    input_sha256:meta.input_sha256||null,ingest_method:meta.ingest_method||null,instrument_id:meta.instrument_id||null,calibration_record_id:meta.calibration_record_id||null,time_reference:meta.time_reference||null,time_uncertainty_s:meta.time_uncertainty_s||null,
     utc_start:iso(rows[0].u),utc_end:iso(rows.at(-1).u),readings:t.n,gaps:t.gaps,rms_miss_hz:+t.rms.toFixed(3),
     recording_sha256:proof.hash,signature_check:proof.status,signing_key_fingerprint:proof.fp,signature:sig&&typeof sig.signature==='string'?sig.signature:null,public_timestamp:null};
 }

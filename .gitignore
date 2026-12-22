@@ -7,3 +7,11 @@ __pycache__/
 node_modules/
 *.p12
 *.pfx
+
+# Keep receiver captures / kernels outside the public repo
+*.iq
+*.cf32
+*.ci16
+*.bsp
+*.sigmf-data
+private/

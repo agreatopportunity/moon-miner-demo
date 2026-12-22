@@ -11,6 +11,6 @@ jobs:
         with: {node-version: 22}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install cryptography
+      - run: pip install -r requirements-receiver.txt
       - run: node --test tests/core.test.cjs
       - run: python3 -m unittest discover -s tests -v

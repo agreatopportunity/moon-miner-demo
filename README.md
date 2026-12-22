@@ -35,6 +35,16 @@ These optional header lines clear items on the page's checklist: `time_uncertain
 
 The CSV header holds the station's latitude and longitude. Round them before publishing if you don't want to show an exact location. Rounding adds a small prediction error.
 
+## Import and evaluate receiver data
+
+The focused receiver patch adds receive-only frequency log conversion, conservative IQ candidate detection with a per-window rejection report, and an optional offline JPL reference tool. See [receiver workflow](docs/RECEIVER_WORKFLOW.md). Imported data is not automatically claimed as a measured lunar link. The IQ tool withholds CSV output when fewer than two persistent candidates pass.
+
+    python3 -m pip install -r requirements-receiver.txt
+    python3 tools/receiver_import.py --help
+    python3 tools/ephemeris_reference.py --help
+
+This is not a radio controller or calibrated weak-signal detector. The optional JPL engine requires a compatible local SPK kernel and additional dependencies.
+
 ## Check a recording without this page
 
     python3 tools/verify_recording.py my_pass.csv my_pass.sig.json --fingerprint "FINGERPRINT FROM THE STATION"

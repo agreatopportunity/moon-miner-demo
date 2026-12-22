@@ -46,3 +46,9 @@ test('the record never claims a public timestamp',async()=>{
   assert.equal(r.public_timestamp,null);assert.equal(r.source,'simulated');assert.equal(r.signature_check,'valid');
   assert.equal(core.analysis(p).trim().split('\n').length,718);
 });
+
+test('IQ candidates have a prominent quality warning, not a measurement assertion',()=>{
+  const t=csv.replace('# source: simulated','# source: iq_candidate_unverified\n# ingest_method: iq-candidate-fft-v2\n# iq_windows_total: 20\n# iq_candidate_windows: 2');
+  const result=core.parse(t), checks=core.checks(result);
+  assert.ok(checks.some(([ok,text])=>!ok&&text.includes('2 of 20')&&text.includes('not proof')));
+});
