@@ -10,7 +10,7 @@ Open the GitHub Pages link for this repo, or run it locally:
 
     python3 -m http.server 8000
 
-Then open http://localhost:8000. There is no build step. Recordings you load stay in your browser.
+Then open http://localhost:8000. There is no build step. Hash and signature checks need HTTPS or `localhost`, so to view it from another computer use SSH port forwarding: `ssh -L 8000:localhost:8000 your-server`. Recordings you load stay in your browser.
 
 ## Try it
 
@@ -29,9 +29,17 @@ Then sign it:
     pip install cryptography
     python3 tools/sign_recording.py my_pass.csv
 
-This writes `my_pass.sig.json`. The first run also creates `station_key.pem`, the station's private key. **Never commit or share that file.** `.gitignore` excludes it.
+This writes `my_pass.sig.json` and prints the key's fingerprint, which is safe to publish. The first run also creates `station_key.pem`, the station's private key. **Never commit or share that file.** `.gitignore` excludes it.
+
+These optional header lines clear items on the page's checklist: `time_uncertainty_s` and `calibration_record_id`. `instrument_id` is copied into the record.
 
 The CSV header holds the station's latitude and longitude. Round them before publishing if you don't want to show an exact location. Rounding adds a small prediction error.
+
+## Check a recording without this page
+
+    python3 tools/verify_recording.py my_pass.csv my_pass.sig.json --fingerprint "FINGERPRINT FROM THE STATION"
+
+Get the fingerprint from the station itself. Without it, a valid signature shows only that somebody's key signed the file.
 
 ## Give a recording a public timestamp
 
@@ -48,6 +56,13 @@ Publish the CSV, the `.sig.json` and the `.ots` file together. Anyone can check 
 
 The demo page does not check `.ots` files.
 
+## Tests
+
+    node --test tests/core.test.cjs
+    python3 -m unittest discover -s tests
+
+One test compares the page's predictions with reference values from NASA JPL's DE421 Moon positions. They must agree within 0.3 Hz on both samples.
+
 ## What it does not prove
 
 - When a file was signed (unless it is timestamped as above), or who owns the key
@@ -60,7 +75,11 @@ The prediction leaves out lunar libration and the ionosphere.
 
 | File | Purpose |
 |---|---|
-| `index.html` | The whole demo. Coastlines are from Natural Earth (public domain) |
+| `index.html` | The page and its animation |
+| `assets/core.js` | Prediction, strict CSV reading, checks and signature verification |
+| `assets/data.js` | Built-in samples, and coastlines from Natural Earth (public domain) |
 | `examples/` | Two simulated recordings and their signatures |
 | `tools/sign_recording.py` | Signs a recording |
+| `tools/verify_recording.py` | Checks a signed recording from the command line |
+| `tests/` | Automated tests, run by GitHub on every push |
 | `tools/simulate_pass.py` | Made the samples, using JPL DE421 Moon positions. Needs `numpy pyerfa jplephem de421`. Also writes `truth.json`, the noise-free values |

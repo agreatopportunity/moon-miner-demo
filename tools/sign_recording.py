@@ -40,6 +40,8 @@ def main():
     rec = Path(sys.argv[1])
     data = rec.read_bytes()
     key = load_key(Path(sys.argv[2] if len(sys.argv) == 3 else "station_key.pem"))
+    if not isinstance(key, ec.EllipticCurvePrivateKey) or key.curve.name != "secp256r1":
+        sys.exit("The signing key must be a P-256 key.")
     r, s = decode_dss_signature(key.sign(data, ec.ECDSA(hashes.SHA256())))
     pub = key.public_key().public_numbers()
     out = rec.with_suffix(".sig.json")
@@ -51,7 +53,10 @@ def main():
                        "y": b64u(pub.y.to_bytes(32, "big"))},
         "signature": b64u(r.to_bytes(32, "big") + s.to_bytes(32, "big")),
     }, indent=2) + "\n")
+    point = key.public_key().public_bytes(serialization.Encoding.X962,
+                                          serialization.PublicFormat.UncompressedPoint)
     print(f"Signed {rec} -> {out}")
+    print(f"Key fingerprint, safe to publish: {hashlib.sha256(point).hexdigest()}")
 
 
 if __name__ == "__main__":
