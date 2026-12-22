@@ -37,13 +37,15 @@ The CSV header holds the station's latitude and longitude. Round them before pub
 
 ## Import and evaluate receiver data
 
-The focused receiver patch adds receive-only frequency log conversion, conservative IQ candidate detection with a per-window rejection report, and an optional offline JPL reference tool. See [receiver workflow](docs/RECEIVER_WORKFLOW.md). Imported data is not automatically claimed as a measured lunar link. The IQ tool withholds CSV output when fewer than two persistent candidates pass.
+`tools/receiver_import.py` turns a receiver's frequency log, or a raw IQ capture, into a recording this page can read. If it finds no steady signal in a capture, it writes a report and no recording. Whatever it finds is labelled unconfirmed, because a steady signal can also be local interference. See the [receiver guide](docs/RECEIVER_WORKFLOW.md) for how weak a signal it can handle.
+
+`tools/ephemeris_reference.py` makes more accurate predictions from a NASA JPL ephemeris file. `check-fixture` tests it and needs no download.
 
     python3 -m pip install -r requirements-receiver.txt
     python3 tools/receiver_import.py --help
     python3 tools/ephemeris_reference.py --help
 
-This is not a radio controller or calibrated weak-signal detector. The optional JPL engine requires a compatible local SPK kernel and additional dependencies.
+    python3 -m pip install -r requirements-ephemeris.txt   # for the JPL tool
 
 ## Check a recording without this page
 
@@ -68,6 +70,7 @@ The demo page does not check `.ots` files.
 
 ## Tests
 
+    pip install -r requirements-ephemeris.txt
     node --test tests/core.test.cjs
     python3 -m unittest discover -s tests
 
@@ -92,4 +95,6 @@ The prediction leaves out lunar libration and the ionosphere.
 | `tools/sign_recording.py` | Signs a recording |
 | `tools/verify_recording.py` | Checks a signed recording from the command line |
 | `tests/` | Automated tests, run by GitHub on every push |
+| `tools/receiver_import.py` | Converts receiver logs and IQ captures |
+| `tools/ephemeris_reference.py` | Optional JPL predictions |
 | `tools/simulate_pass.py` | Made the samples, using JPL DE421 Moon positions. Needs `numpy pyerfa jplephem de421`. Also writes `truth.json`, the noise-free values |

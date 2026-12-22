@@ -10,7 +10,11 @@ from observation_io import *
 C=299792458.0
 
 def make_predictor(meta,kernel,step_s=2.0):
-    """Retains the previously reviewed Astropy/JPL path model, approximate lunar surface."""
+    """Path length in the Earth-centred frame, with light travel time and a nominal lunar radius.
+
+    The frame matters. Seen from the solar system's centre, Earth and Moon share a 30 km/s motion
+    that shifts a one-way path by up to about 0.7 Hz at 2250 MHz. Clocks on the Moon and Earth
+    cancel that shift, so it must not appear in the prediction. Working Earth-centred avoids it."""
     from astropy import units as u
     from astropy.coordinates import EarthLocation,get_body_barycentric
     from astropy.time import Time
@@ -20,8 +24,8 @@ def make_predictor(meta,kernel,step_s=2.0):
     if not 0<step<=30:raise ValueError("step_s must be >0 and <=30")
     loc=EarthLocation.from_geodetic(float(meta["lon"])*u.deg,float(meta["lat"])*u.deg,float(meta.get("alt_m",0))*u.m)
     radius=1737400.0
-    def moon(t):return get_body_barycentric("moon",t).xyz.to_value(u.m)
-    def station(t):return get_body_barycentric("earth",t).xyz.to_value(u.m)+loc.get_gcrs_posvel(t)[0].xyz.to_value(u.m)
+    def moon(t):return (get_body_barycentric("moon",t)-get_body_barycentric("earth",t)).xyz.to_value(u.m)
+    def station(t):return loc.get_gcrs_posvel(t)[0].xyz.to_value(u.m)
     def path(t):
         rx=station(t);down=3.8e8
         for _ in range(6):
@@ -35,18 +39,23 @@ def make_predictor(meta,kernel,step_s=2.0):
         return finite(v)
     return predict
 
+def find_kernel(kernel):
+    """'builtin' is Astropy's own approximate Moon. Anything else must be a local SPK file."""
+    if str(kernel)=="builtin":return "builtin","builtin"
+    path=Path(kernel).resolve()
+    if not path.is_file():raise ValueError("Supply an existing offline JPL SPK kernel, or the word builtin")
+    return str(path),digest(path)
+
 def generate(source,kernel,output,step_s=2.0):
     from astropy.coordinates import solar_system_ephemeris
-    data=Path(source).read_bytes();m,rows=observation(data);kernel=Path(kernel).resolve()
-    if not kernel.is_file():raise ValueError("Supply an existing offline JPL SPK kernel")
-    kh=digest(kernel)
+    data=Path(source).read_bytes();m,rows=observation(data);kernel,kh=find_kernel(kernel)
     if Path(output).exists():raise FileExistsError(output)
-    with solar_system_ephemeris.set(str(kernel)):
+    with solar_system_ephemeris.set(kernel):
         predict=make_predictor(m,kernel,step_s)
         table=[{"utc":r["utc"],"predicted_hz":format(predict(r["utc"]),".9f")} for r in rows]
-    if digest(kernel)!=kh:raise ValueError("Kernel changed during analysis")
+    if find_kernel(kernel)[1]!=kh:raise ValueError("Kernel changed during analysis")
     import astropy
-    md={"dataset_sha256":hashlib.sha256(data).hexdigest(),"provider":"Astropy + local JPL SPK","model":"barycentric geometry / approximate lunar radius / offline IERS","kernel_sha256":kh,"difference_step_s":step_s,"astropy_version":astropy.__version__}
+    md={"dataset_sha256":hashlib.sha256(data).hexdigest(),"provider":"Astropy built-in approximate Moon" if kh=="builtin" else "Astropy + local JPL SPK","model":"Earth-centred geometry / approximate lunar radius / offline IERS","kernel_sha256":kh,"difference_step_s":step_s,"astropy_version":astropy.__version__}
     exclusive_write(output,csv_bytes(md,table,["utc","predicted_hz"],validate=False))
 
 def reference(source,ref):
@@ -77,21 +86,20 @@ def check_fixture(kernel,fixture,tolerance=.3):
     data=json.loads(Path(fixture).read_text());station=data["station"];results=[]
     tolerance=finite(tolerance)
     if tolerance<=0:raise ValueError("Tolerance must be positive")
-    kernel=Path(kernel).resolve()
-    if not kernel.is_file():raise ValueError("Supply an existing offline JPL SPK kernel")
-    with solar_system_ephemeris.set(str(kernel)):
+    kernel,kh=find_kernel(kernel)
+    with solar_system_ephemeris.set(kernel):
         for path,freq,stamp,truth,_ in data["rows"]:
             m={"lat":station["lat"],"lon":station["lon"],"alt_m":station["alt"],"freq_hz":freq,"path":path}
             pred=make_predictor(m,kernel)(utc(dt.datetime.fromtimestamp(stamp,UTC)))
             results.append({"path":path,"utc":utc(dt.datetime.fromtimestamp(stamp,UTC)),"reference_hz":truth,"prediction_hz":pred,"difference_hz":pred-truth})
     maximum=max(abs(r["difference_hz"]) for r in results)
-    return {"fixture":str(fixture),"kernel_sha256":digest(kernel),"max_abs_difference_hz":maximum,"tolerance_hz":tolerance,"passed":maximum<=tolerance,"rows":results}
+    return {"fixture":str(fixture),"kernel_sha256":kh,"max_abs_difference_hz":maximum,"tolerance_hz":tolerance,"passed":maximum<=tolerance,"rows":results}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="command",required=True)
     g=sub.add_parser("generate");g.add_argument("csv");g.add_argument("kernel");g.add_argument("output");g.add_argument("--step-s",type=float,default=2.0)
     r=sub.add_parser("compare");r.add_argument("csv");r.add_argument("reference")
-    c=sub.add_parser("check-fixture");c.add_argument("kernel");c.add_argument("--fixture",default=str(Path(__file__).resolve().parents[1]/"tests/jpl_reference.json"));c.add_argument("--tolerance-hz",type=float,default=.3)
+    c=sub.add_parser("check-fixture");c.add_argument("kernel",nargs="?",default="builtin");c.add_argument("--fixture",default=str(Path(__file__).resolve().parents[1]/"tests/jpl_reference.json"));c.add_argument("--tolerance-hz",type=float,default=.3)
     a=p.parse_args()
     try:
         if a.command=="generate":generate(a.csv,a.kernel,a.output,a.step_s);return 0

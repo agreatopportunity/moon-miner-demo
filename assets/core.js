@@ -112,7 +112,7 @@ const span=x=>x<120?`${+x.toFixed(1)} seconds`:x<7200?`${+(x/60).toFixed(1)} min
 // ---------- what a careful reader would ask about: [passes, text]
 function checks({meta,stats:t}){
   return [
-    ...(meta.ingest_method==='iq-candidate-fft-v2'?[[false,`IQ peak search retained ${meta.iq_candidate_windows||'?'} of ${meta.iq_windows_total||'?'} windows. Review the detection report; a persistent peak is not proof of a lunar signal.`]]:meta.source==='receiver_log_unverified'?[[false,'Imported receiver log: source and measurement quality are not independently verified.']]:[]),
+    ...(meta.ingest_method==='iq-candidate-fft-v2'?[[false,`A steady signal was found in ${meta.iq_candidate_windows||'?'} of ${meta.iq_windows_total||'?'} time blocks. That is not proof it came from the Moon, so read the detection report.`]]:meta.source==='receiver_log_unverified'?[[false,'This came from a receiver log. Nothing here confirms that the signal came from the Moon.']]:[]),
     [!t.gaps,t.gaps?`${t.gaps===1?'There is 1 gap':`There are ${t.gaps} gaps`} in the readings. The longest lasts ${span(t.longest)}.`:'There are no gaps in the readings.'],
     [!t.below,t.below?`${t.below} of ${t.n} readings were taken with the Moon below the horizon. Check the position and the clock.`:'The Moon was above the horizon for every reading.'],
     [t.fraction<5e-8,t.fraction<5e-8?`The typical miss is about 1 part in ${Number((1/t.fraction).toPrecision(2)).toLocaleString('en-US')} of the transmitted frequency.`:'The miss is large. Check the station position, times, path, frequency and clock before reading anything into it.'],

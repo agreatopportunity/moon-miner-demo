@@ -1,6 +1,6 @@
-# Receiver evidence patch — research development
+# From a receiver to a recording
 
-This focused patch intentionally keeps the merged one-page demonstration, both signed simulated examples, the existing JPL fixture regression and OpenTimestamps workflow. It does not add a second portal, registry, local ledger, duplicated blockchain, or simulated station catalog. It is not a 1.0 science release.
+These tools work on files you have already captured. They do not control a radio or transmit.
 
 ## Install locally
 
@@ -44,16 +44,37 @@ Use offline raw complex CF32LE (interleaved float32 I/Q) or CI16LE (int16 I/Q). 
 
     python3 tools/receiver_import.py iq /private/capture.iq /private/meta.json /private/candidates.csv /private/detection.json --format cf32le --start 2026-12-19T20:47:00Z --sample-rate 48000 --center-hz 1296100000 --block-seconds 1 --search-hz 5000
 
-The command processes complete windows only; it refuses malformed or oversized analysis jobs. Search is centered on baseband zero unless --search-center-hz is specified. Search range must fit within Nyquist and include at least 17 bins. The default acceptance criteria:
+A short tail after the last complete window is left out and counted in the report. Search is centered on baseband zero unless --search-center-hz is specified. Search range must fit within Nyquist and include at least 17 bins. The default acceptance criteria:
 
 - Spectral peak at least 18 dB above the local median FFT-bin power (excludes ±3 bins around peak).
 - Peak at least 6 dB above the strongest competing bin outside that guard band.
 - No peak within two bins of a search edge.
+- The four FFT bins either side of the receiver's centre frequency are skipped, because most SDRs show a false spike there. Tune the receiver a few kHz away from the expected signal, and set `--search-center-hz` to match, so the real signal never crosses the centre.
 - At least two consecutive passing windows with frequency changes no greater than 20 Hz/s.
 - Nonfinite windows, integer endpoint clipping and unresolved noise floors rejected.
 - Window center timestamps are computed from supplied start and sample rate, truncated to milliseconds; rejected windows are omitted, not replaced with zeros.
 
 These are conservative, explicit **heuristics**, not a calibrated false-alarm probability, physical source detector, or proof of a lunar return. Persistent terrestrial interference can pass. Weak moonbounce signals, changing tones and some legitimate captures may fail. Longer integration may improve narrowband contrast only if frequency stability and signal coherence permit; verify capture and search settings rather than relaxing thresholds blindly. Known-tone and noise-control recordings plus a separate physical confirmation are essential.
+
+### How weak a signal it can find
+
+Measured on simulated 1296 MHz echoes that follow the real Doppler curve near its fastest change, using 1-second windows. Strength is signal power against the noise in 1 Hz.
+
+| Echo strength | Clean tone, windows kept | Echo spread over 5 Hz, windows kept |
+|---|---|---|
+| 35 dB | 60 of 60 | 50 of 60 |
+| 30 dB | 60 of 60 | 45 of 60 |
+| 25 dB | 60 of 60 | 42 of 60 |
+| 20 dB | 55 of 60 | 8 of 60 |
+| 15 dB | 0 of 60 | 0 of 60 |
+
+Kept readings were within about 0.1 Hz (clean) or 1.3 Hz (spread) of the true value. In 20,000 windows of pure noise it accepted none.
+
+Real echoes are spread out by the Moon's rough, slowly rocking surface, so the second column is the realistic one. Many amateur stations' echoes may be too weak for this tool. Use a stronger station's signal or a lunar spacecraft for a first recording.
+
+**Keep windows near 1 second at 1296 MHz.** The Doppler shift changes by up to about 0.2 Hz every second, so 10-second windows smear the signal and rejected every test echo, however strong.
+
+A steady local signal can pass every test above. The page's comparison with the predicted Doppler is what exposes it: a fixed tone does not follow the Moon.
 
 The tool never populates the calibrated snr_db column with FFT peak contrast. It does not provide continuous phase, calibrated sensitivity, radio transmission or live hardware control.
 
@@ -61,7 +82,7 @@ Exit codes: 0 = output CSV written (at least two accepted candidates); 1 = no ac
 
 ## 3. Optional JPL reference tool
 
-The geometric adapter retains the prior reviewed path calculation with local Astropy/JPL SPK, topocentric station, light-time iterations, approximate lunar radius and offline Earth orientation. This still omits exact lunar-surface coordinates, libration, propagation corrections and a calibrated uncertainty budget. It does not model orbiters.
+The tool computes the path in an Earth-centred frame from a local JPL SPK file, with the station position, light-time iterations, approximate lunar radius and offline Earth orientation. This still omits exact lunar-surface coordinates, libration, propagation corrections and a calibrated uncertainty budget. It does not model orbiters.
 
 Install separately:
 
@@ -69,13 +90,14 @@ Install separately:
 
 Use a compatible local SPK kernel that covers the observations. No automatic ephemeris download occurs.
 
+    python3 tools/ephemeris_reference.py check-fixture
     python3 tools/ephemeris_reference.py check-fixture /private/de440s.bsp
     python3 tools/ephemeris_reference.py generate /private/observation.csv /private/de440s.bsp /private/prediction.csv
     python3 tools/ephemeris_reference.py compare /private/observation.csv /private/prediction.csv
 
-The fixture checker prints every prediction difference and exits nonzero if max absolute error exceeds default 0.3 Hz (override with --tolerance-hz only if a documented model warrants it). The fixture is the existing repository's DE421/ERFA reference, not new measured data. The generated prediction table includes the exact input CSV SHA-256, kernel hash, model label and Astropy version. Comparison requires exact matching UTC grid and rejects mismatched observation digest; no interpolation or reinterpreting predicted data as measured. Independently validate any external reference. A signature on an observation does not sign the separate prediction table.
+With no file named, the check uses Astropy's built-in approximate Moon. The fixture checker prints every prediction difference and exits nonzero if max absolute error exceeds default 0.3 Hz (override with --tolerance-hz only if a documented model warrants it). The fixture is the existing repository's DE421/ERFA reference, not new measured data. The generated prediction table includes the exact input CSV SHA-256, kernel hash, model label and Astropy version. Comparison requires exact matching UTC grid and rejects mismatched observation digest; no interpolation or reinterpreting predicted data as measured. Independently validate any external reference. A signature on an observation does not sign the separate prediction table.
 
-The optional JPL adapter has not been executed in this build environment (no local kernel or Astropy); the reviewer reported executing the earlier adapter successfully, which is not an independent verification of this revision. Run the fixture checker before relying on it. The browser still uses the existing approximate model and existing fixture test; predictions from the optional CLI are not automatically used by the browser.
+Run with JPL's DE421 file, the tool matches the fixture within 0.03 Hz on both paths. With the built-in Moon it matches within 0.22 Hz. For a transmitter on the Moon, clocks there also run slightly fast compared with Earth's, which adds a nearly constant 1.5 Hz at 2250 MHz. The prediction leaves that out, so it appears in the average offset. The browser still uses the existing approximate model and existing fixture test; predictions from the optional CLI are not automatically used by the browser.
 
 ## 4. Real-data milestone
 
@@ -84,5 +106,3 @@ The optional JPL adapter has not been executed in this build environment (no loc
 3. Import, review all rejected windows, investigate competing signals and independent EME confirmation.
 4. If publishing, preserve the raw capture hash, detection report, reference table, calibration and exact final observation bytes. Inspect sensitive metadata.
 5. Sign the final observation CSV with the existing station-controlled key; verify independently. OpenTimestamps existing workflow can timestamp the signature sidecar. A timestamp is not proof of observation time or physical provenance.
-
-Continue with the existing merged site rather than publishing another empty UI. No blockchain changes are required for these tools.

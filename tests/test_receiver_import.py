@@ -62,4 +62,22 @@ class Receiver(unittest.TestCase):
     def test_simulated_log_stays_simulated(self):
         src=self.dir/"log.csv";src.write_text("utc,frequency_hz\n2026-12-19T20:47:00Z,1000001\n2026-12-19T20:47:01Z,999999\n")
         out=self.dir/"out.csv";ingest_log(src,out,{**META,"source":"simulated"});m,_=observation(out.read_bytes());self.assertEqual(m["source"],"simulated")
+    def test_receiver_centre_spike(self):
+        n=self.noise(6)*.1
+        r,p=self.iq(n+1);self.assertEqual(r["candidate_windows"],0);self.assertFalse(p.exists())
+        (self.dir/"report.json").unlink()
+        r,p=self.iq(n+1+self.tone(6,300));self.assertEqual(r["candidate_windows"],6);_,rows=observation(p.read_bytes());self.assertTrue(all(abs(x["offset_hz"]-300)<.1 for x in rows))
+    def test_tone_beside_centre_is_not_misplaced(self):
+        for f in (0,2,3.5,4,4.5,5,6,8):
+            for q in ("output.csv","report.json"):(self.dir/q).unlink(missing_ok=True)
+            r,_=self.iq(self.noise(4)*.01+self.tone(4,f))
+            for w in r["windows"]:
+                if w["status"]=="candidate":self.assertLess(abs(w["candidate_offset_hz"]-f),.2,f)
+    def test_short_tail_is_reported(self):
+        r,_=self.iq((self.noise(4)*.1+self.tone(4))[:-100]);self.assertEqual((r["windows_total"],r["unused_tail_samples"]),(3,FS-100))
+    def test_reference_engine_both_paths(self):
+        try:import astropy  # noqa: F401
+        except ImportError:self.skipTest("astropy not installed")
+        from ephemeris_reference import check_fixture
+        r=check_fixture("builtin",ROOT/"tests/jpl_reference.json");self.assertEqual({x["path"] for x in r["rows"]},{"eme","moon-to-earth"});self.assertTrue(r["passed"],r["max_abs_difference_hz"])
 if __name__=="__main__":unittest.main()
