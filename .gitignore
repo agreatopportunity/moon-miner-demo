@@ -1,0 +1,5 @@
+# private signing keys: never commit
+*.pem
+*.key
+__pycache__/
+.DS_Store
