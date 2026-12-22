@@ -1,0 +1,11 @@
+{
+  "algorithm": "ECDSA-P256-SHA256",
+  "sha256": "3055f2a730daa56f0157646cd367a3bdf1320d53e9a72beea2fe58779a70c492",
+  "public_key": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "pFEOSYc5mlw0fl-B8-g_6VAVivo2UeJfH38zgUw4-rs",
+    "y": "k3-foyNn7atB7G1p1lJeSVtR_XN_LbxgxXGRObSXarQ"
+  },
+  "signature": "QtpLOE1yUjlfCcEnnN6o-EuKQYJc7xD7s04RchuY24XZI9fmX89cHj0qsiCrbDgnShbC-cwKCqvdI7Qn9mLXUg"
+}

@@ -4,8 +4,8 @@
   "public_key": {
     "kty": "EC",
     "crv": "P-256",
-    "x": "pu-88xklzMIfCbwYK5zWlLlb09-TGyW6fkMrrIFwm6Q",
-    "y": "fbx3840cbyYh4dRPXmn2ONjgXO9YNV9k8WVyKu6CcBg"
+    "x": "pFEOSYc5mlw0fl-B8-g_6VAVivo2UeJfH38zgUw4-rs",
+    "y": "k3-foyNn7atB7G1p1lJeSVtR_XN_LbxgxXGRObSXarQ"
   },
-  "signature": "5wW8VzMIFZe3zewgxk2spI0kxzM152TqyBupAqKbmJPKkILMjOSlX6eQrN-4v4lnjKPLl4PtCxd8ZOuAjNxGPQ"
+  "signature": "77rUzL-zqMw0RYpRYtRoKVuXkRElRHa9zULkCsUq0Ajg_HSbanIla40nZYEIraxWKVUxMWDaKhPeKpJlDjyesQ"
 }
